@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Add Jiva's vaccine dates to Google Calendar</title>
+<title>Add Jiya's vaccine dates to Google Calendar</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4faf7;color:#10201b}
@@ -25,7 +25,7 @@
 </head>
 <body>
 <header><div class="wrap">
-  <h1>Jiva's vaccine dates</h1>
+  <h1>Jiya's vaccine dates</h1>
   <p>Sneh Children Hospital, Bhavnagar.<br>
      One click adds every upcoming visit to <b>your</b> Google Calendar, with a reminder the day before.</p>
   <button id="go">Add all to my Google Calendar</button>
@@ -42,7 +42,7 @@
 
 <script>
 // ====== SETTINGS: paste your OAuth Client ID from Google Cloud here ======
-const CLIENT_ID = 'PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com';
+const CLIENT_ID = '417138694244-k4j0guauj61kn1pcn32vkgs3dm6p5upq.apps.googleusercontent.com';
 // =========================================================================
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -106,7 +106,7 @@ async function addAll(token) {
     $('status').textContent = `Adding ${i+1} of ${VISITS.length}…`;
     const body = {
       id: eventId(d),
-      summary: `Jiva vaccine (${age})`,
+      summary: `Jiya vaccine (${age})`,
       description: `Vaccines due: ${v}\nSneh Children Hospital, Dr. Vijay D. Dhola. Ph (0278) 2510173`,
       location: LOCATION,
       start: { date: d },
