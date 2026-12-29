@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add Jiva's vaccine dates to Google Calendar</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4faf7;color:#10201b}
+  header{background:#00463c;color:#fff;padding:32px 20px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.1}
+  header p{color:#e6f5c8;margin:10px 0 0}
+  button{margin-top:20px;background:#ff6f59;color:#fff;border:0;border-radius:12px;padding:16px 24px;font-size:18px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  #status{margin-top:14px;font-weight:600;color:#e6f5c8;min-height:1.5em}
+  main{padding:20px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+  td,th{padding:10px 12px;border-bottom:1px solid #dfe7e4;text-align:left;vertical-align:top}
+  th{background:#e6f5c8}
+  td.ok{color:#1b7f3b;font-weight:600}
+  td.err{color:#c0392b}
+  small{color:#5b6b66}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Jiva's vaccine dates</h1>
+  <p>Sneh Children Hospital, Bhavnagar.<br>
+     One click adds every upcoming visit to <b>your</b> Google Calendar, with a reminder the day before.</p>
+  <button id="go">Add all to my Google Calendar</button>
+  <div id="status"></div>
+</div></header>
+
+<main class="wrap">
+  <table>
+    <thead><tr><th>Date</th><th>Age</th><th>Vaccines</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p><small>Running it again won't create duplicates. Confirm each visit with Dr. Vijay D. Dhola · Ph (0278) 2510173.</small></p>
+</main>
+
+<script>
+// ====== SETTINGS: paste your OAuth Client ID from Google Cloud here ======
+const CLIENT_ID = 'PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com';
+// =========================================================================
+
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const LOCATION = 'Sneh Children Hospital, Madhav Jyot, Kalubha Road, Kalanala, Bhavnagar 364002';
+
+// [date, age, vaccines]
+const VISITS = [
+  ['2027-01-25','10 weeks','DTP-2, IPV-2, Hib-2, Hep B-3 (hexa), Rotavirus-2, PCV-2'],
+  ['2027-02-22','14 weeks','DTP-3, IPV-3, Hib-3, Hep B-4 (hexa), Rotavirus-3, PCV-3'],
+  ['2027-05-16','6 months','Typhoid conjugate, Influenza-1'],
+  ['2027-06-16','7 months','Influenza (2nd dose)'],
+  ['2027-08-16','9 months','MMR-1'],
+  ['2027-11-16','12 months','Hepatitis A-1, Influenza-2'],
+  ['2028-02-16','15 months','PCV booster, Varicella-1, MMR-2'],
+  ['2028-03-16','16-18 months','DTP booster-1, IPV booster, Hib booster'],
+  ['2028-05-16','18-19 months','Varicella-2, Hepatitis A-2'],
+  ['2028-11-16','2-3 years','Influenza-3'],
+  ['2029-11-16','3-4 years','Influenza-4'],
+  ['2030-11-16','4-6 years','DTP booster-2, MMR-3, Influenza-5, IPV booster-2'],
+  ['2035-11-16','9-14 years','Tdap, HPV-1 (more HPV doses as advised)'],
+  ['2036-11-16','10 years','Meningococcal']
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nextDay = d => { const [y,m,dd] = d.split('-').map(Number); const x = new Date(Date.UTC(y,m-1,dd+1)); return x.toISOString().slice(0,10); };
+const pretty = d => { const [y,m,dd] = d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); };
+// Fixed event IDs (letters a-v and digits only) so a second run is skipped, not duplicated
+const eventId = d => 'jivavac' + d.replace(/-/g,'');
+
+$('rows').innerHTML = VISITS.map(([d,a,v],i) =>
+  `<tr><td>${esc(pretty(d))}</td><td>${esc(a)}</td><td>${esc(v)}</td><td id="r${i}"></td></tr>`).join('');
+
+let tokenClient;
+function initClient() {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+    callback: resp => {
+      if (resp.error) { $('status').textContent = 'Sign-in cancelled or failed: ' + resp.error; $('go').disabled = false; return; }
+      addAll(resp.access_token);
+    }
+  });
+}
+window.addEventListener('load', () => {
+  const wait = setInterval(() => { if (window.google?.accounts?.oauth2) { clearInterval(wait); initClient(); } }, 100);
+});
+
+$('go').addEventListener('click', () => {
+  if (CLIENT_ID.startsWith('PASTE_')) { $('status').textContent = 'Setup needed: add your Google Client ID in the file (see SETUP guide).'; return; }
+  if (!tokenClient) { $('status').textContent = 'Still loading Google sign-in, try again in a second.'; return; }
+  $('go').disabled = true;
+  $('status').textContent = 'Opening Google sign-in…';
+  tokenClient.requestAccessToken({ prompt: 'select_account' });
+});
+
+async function addAll(token) {
+  let added = 0, skipped = 0, failed = 0;
+  for (let i = 0; i < VISITS.length; i++) {
+    const [d, age, v] = VISITS[i];
+    $('status').textContent = `Adding ${i+1} of ${VISITS.length}…`;
+    const body = {
+      id: eventId(d),
+      summary: `Jiva vaccine (${age})`,
+      description: `Vaccines due: ${v}\nSneh Children Hospital, Dr. Vijay D. Dhola. Ph (0278) 2510173`,
+      location: LOCATION,
+      start: { date: d },
+      end: { date: nextDay(d) },
+      transparency: 'transparent',
+      reminders: { useDefault: false, overrides: [ { method: 'popup', minutes: 15 * 60 } ] }
+    };
+    const cell = $('r' + i);
+    try {
+      const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (r.ok) { added++; cell.textContent = 'Added'; cell.className = 'ok'; }
+      else if (r.status === 409) { skipped++; cell.textContent = 'Already there'; cell.className = 'ok'; }
+      else { failed++; cell.textContent = 'Error ' + r.status; cell.className = 'err'; }
+    } catch (e) { failed++; cell.textContent = 'Network error'; cell.className = 'err'; }
+  }
+  $('status').textContent = `Done: ${added} added, ${skipped} already there` + (failed ? `, ${failed} failed` : '') + '.';
+  $('go').disabled = false;
+}
+</script>
+</body>
+</html>
